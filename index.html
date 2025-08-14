@@ -1,0 +1,1243 @@
+.slider-value {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-align: center;
+    }
+
+    .slider-value span {
+      font-weight: 600;
+      color: var(--primary);
+    }<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>D3.js Graph Visualization Builder</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --secondary: #64748b;
+      --success: #10b981;
+      --error: #ef4444;
+      --warning: #f59e0b;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --text: #f8fafc;
+      --text-muted: #cbd5e1;
+      --border: #374151;
+      --accent: #8b5cf6;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      height: 100vh;
+      gap: 1px;
+      background: var(--border);
+    }
+
+    .panel {
+      background: var(--surface);
+      overflow-y: auto;
+    }
+
+    .control-panel {
+      padding: 24px;
+      border-right: 1px solid var(--border);
+    }
+
+    .graph-panel {
+      position: relative;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    }
+
+    .header {
+      margin-bottom: 32px;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .section {
+      margin-bottom: 32px;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title::before {
+      content: '';
+      width: 3px;
+      height: 16px;
+      background: var(--primary);
+      border-radius: 2px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .form-input, .form-textarea, .form-select {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--surface-light);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      transition: all 0.2s ease;
+    }
+
+    .form-input:focus, .form-textarea:focus, .form-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .form-textarea {
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      resize: vertical;
+      min-height: 200px;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+
+    .button:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(37, 99, 235, 0.3);
+    }
+
+    .button:active {
+      transform: translateY(0);
+    }
+
+    .button-secondary {
+      background: var(--surface-light);
+      color: var(--text);
+    }
+
+    .button-secondary:hover {
+      background: var(--secondary);
+    }
+
+    .button-group {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .alert-error {
+      background: rgba(239, 68, 68, 0.1);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+
+    .alert-success {
+      background: rgba(16, 185, 129, 0.1);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .graph-container {
+      width: 100%;
+      height: 100vh;
+      position: relative;
+    }
+
+    .graph-svg {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      background: radial-gradient(1200px 800px at 30% 20%, #1e293b 0%, var(--bg) 70%);
+    }
+
+    .graph-svg:active {
+      cursor: grabbing;
+    }
+
+    .node {
+      stroke: var(--bg);
+      stroke-width: 2px;
+      cursor: pointer;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+    }
+
+    .link {
+      stroke: var(--text-muted);
+      stroke-opacity: 0.6;
+      stroke-width: 2px;
+      transition: all 0.2s ease;
+    }
+
+    .link:hover {
+      stroke-opacity: 1;
+      stroke-width: 3px;
+    }
+
+    .node-label {
+      fill: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      text-anchor: middle;
+      paint-order: stroke;
+      stroke: var(--bg);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .link-label {
+      fill: var(--text-muted);
+      font-size: 10px;
+      text-anchor: middle;
+      user-select: none;
+      pointer-events: none;
+      opacity: 0.8;
+    }
+
+    .legend {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: rgba(30, 41, 59, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      min-width: 200px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .legend-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .legend-color {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .controls {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .control-btn {
+      padding: 8px 12px;
+      background: rgba(30, 41, 59, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .control-btn:hover {
+      background: var(--surface-light);
+      transform: translateY(-2px);
+    }
+
+    .sample-data {
+      background: var(--surface-light);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .sample-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .sample-code {
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 11px;
+      color: var(--text);
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .stat-card {
+      background: var(--surface-light);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.3s ease;
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--surface);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="panel control-panel">
+      <div class="header">
+        <h1>Graph Builder</h1>
+        <p>Create interactive D3.js visualizations from your JSON data</p>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Data Input</div>
+        <div class="form-group">
+          <label class="form-label">JSON Data Structure</label>
+          <textarea id="jsonInput" class="form-textarea" placeholder="Paste your JSON data here..."></textarea>
+        </div>
+        <div class="button-group">
+          <button id="generateGraph" class="button">Generate Graph</button>
+          <button id="loadSample" class="button button-secondary">Load Sample</button>
+        </div>
+        <div id="errorMessage"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Configuration</div>
+        <div class="form-group">
+          <label class="form-label">Layout Algorithm</label>
+          <select id="layoutType" class="form-select">
+            <option value="force">Force Layout</option>
+            <option value="tree">Tree Layout</option>
+            <option value="radial">Radial Layout</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Node Size</label>
+          <input type="range" id="nodeSize" min="5" max="30" value="12" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Link Distance</label>
+          <input type="range" id="linkDistance" min="50" max="300" value="120" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Node Repulsion (Gravity)</label>
+          <input type="range" id="nodeRepulsion" min="100" max="2000" value="400" class="form-input">
+          <div class="slider-value">Current: <span id="repulsionValue">-400</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Statistics</div>
+        <div class="stats">
+          <div class="stat-card">
+            <div id="nodeCount" class="stat-number">0</div>
+            <div class="stat-label">Nodes</div>
+          </div>
+          <div class="stat-card">
+            <div id="linkCount" class="stat-number">0</div>
+            <div class="stat-label">Links</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sample-data">
+        <div class="sample-title">Expected JSON Format:</div>
+        <div class="sample-code">{
+  "nodes": [
+    { "id": "A", "group": "Type1" },
+    { "id": "B", "group": "Type2" }
+  ],
+  "links": [
+    { 
+      "source": "A", 
+      "target": "B", 
+      "type": "connects" 
+    }
+  ]
+}</div>
+      </div>
+    </div>
+
+    <div class="panel graph-panel">
+      <div id="graphContainer" class="graph-container"></div>
+      <div id="legend" class="legend" style="display: none;">
+        <div class="legend-title">Node Types</div>
+        <div id="legendContent"></div>
+      </div>
+      <div class="controls">
+        <button id="resetZoom" class="control-btn">Reset Zoom</button>
+        <button id="exportSVG" class="control-btn">Export SVG</button>
+        <button id="exportPNG" class="control-btn">Export PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    class GraphBuilder {
+      constructor() {
+        this.width = 0;
+        this.height = 0;
+        this.svg = null;
+        this.simulation = null;
+        this.data = null;
+        this.colorScale = null;
+        this.zoom = null;
+        this.container = null;
+        
+        this.init();
+        this.bindEvents();
+        this.loadSampleData();
+      }
+
+      init() {
+        const container = document.getElementById('graphContainer');
+        this.width = container.clientWidth;
+        this.height = container.clientHeight;
+        
+        this.svg = d3.select('#graphContainer')
+          .append('svg')
+          .attr('class', 'graph-svg')
+          .attr('width', this.width)
+          .attr('height', this.height);
+
+        this.container = this.svg.append('g');
+
+        // Add arrow marker
+        this.svg.append('defs')
+          .append('marker')
+          .attr('id', 'arrowhead')
+          .attr('viewBox', '0 -5 10 10')
+          .attr('refX', 25)
+          .attr('refY', 0)
+          .attr('markerWidth', 6)
+          .attr('markerHeight', 6)
+          .attr('orient', 'auto')
+          .append('path')
+          .attr('d', 'M0,-5L10,0L0,5')
+          .attr('fill', '#cbd5e1');
+
+        // Setup zoom
+        this.zoom = d3.zoom()
+          .scaleExtent([0.1, 4])
+          .on('zoom', (event) => {
+            this.container.attr('transform', event.transform);
+          });
+
+        this.svg.call(this.zoom);
+      }
+
+      bindEvents() {
+        document.getElementById('generateGraph').addEventListener('click', () => {
+          this.generateGraph();
+        });
+
+        document.getElementById('loadSample').addEventListener('click', () => {
+          this.loadSampleData();
+        });
+
+        document.getElementById('resetZoom').addEventListener('click', () => {
+          this.resetZoom();
+        });
+
+        document.getElementById('exportSVG').addEventListener('click', () => {
+          this.exportSVG();
+        });
+
+        document.getElementById('exportPNG').addEventListener('click', () => {
+          this.exportPNG();
+        });
+
+        document.getElementById('layoutType').addEventListener('change', () => {
+          if (this.data) this.generateGraph();
+        });
+
+        document.getElementById('nodeSize').addEventListener('input', () => {
+          if (this.data) this.updateNodeSizes();
+        });
+
+        document.getElementById('linkDistance').addEventListener('input', () => {
+          if (this.data) this.updateLinkDistance();
+        });
+
+        document.getElementById('nodeRepulsion').addEventListener('input', () => {
+          if (this.data) this.updateNodeRepulsion();
+        });
+
+        window.addEventListener('resize', () => {
+          this.handleResize();
+        });
+      }
+
+      loadSampleData() {
+        const sampleData = {
+          nodes: [
+            { id: "Alice", group: "Person" },
+            { id: "Bob", group: "Person" },
+            { id: "Company X", group: "Organization" },
+            { id: "Project Alpha", group: "Project" },
+            { id: "Database", group: "Technology" },
+            { id: "API", group: "Technology" },
+            { id: "Meeting", group: "Event" },
+            { id: "Report", group: "Document" }
+          ],
+          links: [
+            { source: "Alice", target: "Bob", type: "knows" },
+            { source: "Alice", target: "Company X", type: "works_at" },
+            { source: "Bob", target: "Company X", type: "works_at" },
+            { source: "Alice", target: "Project Alpha", type: "manages" },
+            { source: "Bob", target: "Project Alpha", type: "contributes" },
+            { source: "Project Alpha", target: "Database", type: "uses" },
+            { source: "Project Alpha", target: "API", type: "implements" },
+            { source: "Alice", target: "Meeting", type: "schedules" },
+            { source: "Meeting", target: "Report", type: "generates" },
+            { source: "Database", target: "API", type: "connects" }
+          ]
+        };
+
+        document.getElementById('jsonInput').value = JSON.stringify(sampleData, null, 2);
+        // Initialize repulsion value display
+        document.getElementById('repulsionValue').textContent = '-400';
+        this.generateGraph();
+      }
+
+      generateGraph() {
+        try {
+          const jsonText = document.getElementById('jsonInput').value.trim();
+          if (!jsonText) {
+            this.showError('Please enter JSON data');
+            return;
+          }
+
+          this.data = JSON.parse(jsonText);
+          
+          if (!this.data.nodes || !this.data.links) {
+            throw new Error('JSON must contain "nodes" and "links" arrays');
+          }
+
+          this.clearError();
+          this.setupColorScale();
+          this.createVisualization();
+          this.updateStats();
+          this.updateLegend();
+
+        } catch (error) {
+          this.showError(`Invalid JSON: ${error.message}`);
+        }
+      }
+
+      setupColorScale() {
+        const groups = [...new Set(this.data.nodes.map(d => d.group))];
+        this.colorScale = d3.scaleOrdinal()
+          .domain(groups)
+          .range(d3.schemeSet3);
+      }
+
+      createVisualization() {
+        const layoutType = document.getElementById('layoutType').value;
+        
+        // Clear previous visualization
+        this.container.selectAll('*').remove();
+
+        if (layoutType === 'force') {
+          this.createForceLayout();
+        } else if (layoutType === 'tree') {
+          this.createTreeLayout();
+        } else if (layoutType === 'radial') {
+          this.createRadialLayout();
+        }
+      }
+
+      createForceLayout() {
+        const linkDistance = parseInt(document.getElementById('linkDistance').value);
+        const nodeSize = parseInt(document.getElementById('nodeSize').value);
+        const repulsionStrength = -parseInt(document.getElementById('nodeRepulsion').value);
+
+        this.simulation = d3.forceSimulation(this.data.nodes)
+          .force('link', d3.forceLink(this.data.links)
+            .id(d => d.id)
+            .distance(linkDistance)
+            .strength(0.8))
+          .force('charge', d3.forceManyBody().strength(repulsionStrength))
+          .force('center', d3.forceCenter(this.width / 2, this.height / 2))
+          .force('collision', d3.forceCollide().radius(nodeSize + 5));
+
+        // Create links
+        const link = this.container.append('g')
+          .selectAll('line')
+          .data(this.data.links)
+          .join('line')
+          .attr('class', 'link')
+          .attr('marker-end', 'url(#arrowhead)');
+
+        // Create link labels
+        const linkLabel = this.container.append('g')
+          .selectAll('text')
+          .data(this.data.links)
+          .join('text')
+          .attr('class', 'link-label')
+          .text(d => d.type || '');
+
+        // Create nodes
+        const node = this.container.append('g')
+          .selectAll('circle')
+          .data(this.data.nodes)
+          .join('circle')
+          .attr('class', 'node')
+          .attr('r', nodeSize)
+          .attr('fill', d => this.colorScale(d.group))
+          .call(this.drag(this.simulation));
+
+        // Create node labels
+        const nodeLabel = this.container.append('g')
+          .selectAll('text')
+          .data(this.data.nodes)
+          .join('text')
+          .attr('class', 'node-label')
+          .attr('dy', nodeSize + 15)
+          .text(d => d.id);
+
+        // Update positions on tick
+        this.simulation.on('tick', () => {
+          link
+            .attr('x1', d => d.source.x)
+            .attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x)
+            .attr('y2', d => d.target.y);
+
+          linkLabel
+            .attr('x', d => (d.source.x + d.target.x) / 2)
+            .attr('y', d => (d.source.y + d.target.y) / 2 - 5);
+
+          node
+            .attr('cx', d => d.x)
+            .attr('cy', d => d.y);
+
+          nodeLabel
+            .attr('x', d => d.x)
+            .attr('y', d => d.y);
+        });
+
+        this.addNodeInteractions(node);
+      }
+
+      createTreeLayout() {
+        const nodeSize = parseInt(document.getElementById('nodeSize').value);
+        
+        // Convert graph data to hierarchical data
+        const hierarchyData = this.convertToHierarchy(this.data);
+        
+        const root = d3.hierarchy(hierarchyData);
+        const treeLayout = d3.tree()
+          .size([this.height - 100, this.width - 200]);
+        
+        treeLayout(root);
+
+        // Create links
+        const link = this.container.append('g')
+          .selectAll('path')
+          .data(root.links())
+          .join('path')
+          .attr('class', 'link')
+          .attr('fill', 'none')
+          .attr('d', d3.linkHorizontal()
+            .x(d => d.y + 100)
+            .y(d => d.x + 50));
+
+        // Create link labels for tree layout
+        const linkLabel = this.container.append('g')
+          .selectAll('text')
+          .data(root.links())
+          .join('text')
+          .attr('class', 'link-label')
+          .attr('x', d => (d.source.y + d.target.y) / 2 + 100)
+          .attr('y', d => (d.source.x + d.target.x) / 2 + 45)
+          .text(d => {
+            // Find the original link data to get the type
+            const originalLink = this.data.links.find(link => 
+              (link.source === d.source.data.id || link.source.id === d.source.data.id) &&
+              (link.target === d.target.data.id || link.target.id === d.target.data.id)
+            );
+            return originalLink ? originalLink.type || '' : '';
+          });
+
+        // Create nodes
+        const node = this.container.append('g')
+          .selectAll('circle')
+          .data(root.descendants())
+          .join('circle')
+          .attr('class', 'node')
+          .attr('cx', d => d.y + 100)
+          .attr('cy', d => d.x + 50)
+          .attr('r', nodeSize)
+          .attr('fill', d => this.colorScale(d.data.group || 'default'));
+
+        // Create labels
+        const nodeLabel = this.container.append('g')
+          .selectAll('text')
+          .data(root.descendants())
+          .join('text')
+          .attr('class', 'node-label')
+          .attr('x', d => d.y + 100)
+          .attr('y', d => d.x + 50 + nodeSize + 15)
+          .text(d => d.data.id || d.data.name);
+
+        this.addNodeInteractions(node);
+      }
+
+      createRadialLayout() {
+        const nodeSize = parseInt(document.getElementById('nodeSize').value);
+        const radius = Math.min(this.width, this.height) / 3;
+        const centerX = this.width / 2;
+        const centerY = this.height / 2;
+
+        // Position nodes in a circle
+        this.data.nodes.forEach((node, i) => {
+          const angle = (2 * Math.PI * i) / this.data.nodes.length;
+          node.x = centerX + radius * Math.cos(angle);
+          node.y = centerY + radius * Math.sin(angle);
+        });
+
+        // Create links
+        const link = this.container.append('g')
+          .selectAll('line')
+          .data(this.data.links)
+          .join('line')
+          .attr('class', 'link')
+          .attr('x1', d => {
+            const sourceNode = this.data.nodes.find(n => n.id === (d.source.id || d.source));
+            return sourceNode ? sourceNode.x : 0;
+          })
+          .attr('y1', d => {
+            const sourceNode = this.data.nodes.find(n => n.id === (d.source.id || d.source));
+            return sourceNode ? sourceNode.y : 0;
+          })
+          .attr('x2', d => {
+            const targetNode = this.data.nodes.find(n => n.id === (d.target.id || d.target));
+            return targetNode ? targetNode.x : 0;
+          })
+          .attr('y2', d => {
+            const targetNode = this.data.nodes.find(n => n.id === (d.target.id || d.target));
+            return targetNode ? targetNode.y : 0;
+          })
+          .attr('marker-end', 'url(#arrowhead)');
+
+        // Create link labels for radial layout
+        const linkLabel = this.container.append('g')
+          .selectAll('text')
+          .data(this.data.links)
+          .join('text')
+          .attr('class', 'link-label')
+          .attr('x', d => {
+            const sourceNode = this.data.nodes.find(n => n.id === (d.source.id || d.source));
+            const targetNode = this.data.nodes.find(n => n.id === (d.target.id || d.target));
+            return sourceNode && targetNode ? (sourceNode.x + targetNode.x) / 2 : 0;
+          })
+          .attr('y', d => {
+            const sourceNode = this.data.nodes.find(n => n.id === (d.source.id || d.source));
+            const targetNode = this.data.nodes.find(n => n.id === (d.target.id || d.target));
+            return sourceNode && targetNode ? (sourceNode.y + targetNode.y) / 2 - 5 : 0;
+          })
+          .text(d => d.type || '');
+
+        // Create nodes
+        const node = this.container.append('g')
+          .selectAll('circle')
+          .data(this.data.nodes)
+          .join('circle')
+          .attr('class', 'node')
+          .attr('cx', d => d.x)
+          .attr('cy', d => d.y)
+          .attr('r', nodeSize)
+          .attr('fill', d => this.colorScale(d.group));
+
+        // Create labels
+        const nodeLabel = this.container.append('g')
+          .selectAll('text')
+          .data(this.data.nodes)
+          .join('text')
+          .attr('class', 'node-label')
+          .attr('x', d => d.x)
+          .attr('y', d => d.y + nodeSize + 15)
+          .text(d => d.id);
+
+        this.addNodeInteractions(node);
+      }
+
+      convertToHierarchy(data) {
+        // Simple conversion - assumes first node is root
+        const root = data.nodes[0];
+        const visited = new Set([root.id]);
+        const linkMap = new Map();
+        
+        // Create a map of links for easier lookup
+        data.links.forEach(link => {
+          const sourceId = link.source.id || link.source;
+          const targetId = link.target.id || link.target;
+          if (!linkMap.has(sourceId)) {
+            linkMap.set(sourceId, []);
+          }
+          linkMap.get(sourceId).push({
+            target: targetId,
+            type: link.type,
+            originalLink: link
+          });
+        });
+        
+        function buildChildren(nodeId) {
+          const children = [];
+          const nodeLinks = linkMap.get(nodeId) || [];
+          
+          nodeLinks
+            .filter(link => !visited.has(link.target))
+            .forEach(link => {
+              visited.add(link.target);
+              const childNode = data.nodes.find(n => n.id === link.target);
+              if (childNode) {
+                const child = { 
+                  ...childNode, 
+                  children: buildChildren(link.target),
+                  linkType: link.type // Store the link type in the child
+                };
+                children.push(child);
+              }
+            });
+          return children.length > 0 ? children : undefined;
+        }
+
+        return { ...root, children: buildChildren(root.id) };
+      }
+
+      addNodeInteractions(nodeSelection) {
+        nodeSelection
+          .on('click', (event, d) => {
+            this.showNodeDetails(d);
+          });
+      }
+
+      showNodeDetails(node) {
+        // Simple alert for now - could be enhanced with a modal
+        const connections = this.data.links
+          .filter(link => link.source.id === node.id || link.target.id === node.id)
+          .length;
+        
+        alert(`Node: ${node.id}\nGroup: ${node.group}\nConnections: ${connections}`);
+      }
+
+      drag(simulation) {
+        return d3.drag()
+          .on('start', (event, d) => {
+            if (!event.active && simulation) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+          })
+          .on('drag', (event, d) => {
+            d.fx = event.x;
+            d.fy = event.y;
+          })
+          .on('end', (event, d) => {
+            if (!event.active && simulation) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+          });
+      }
+
+      updateNodeSizes() {
+        const nodeSize = parseInt(document.getElementById('nodeSize').value);
+        this.container.selectAll('.node')
+          .transition()
+          .duration(300)
+          .attr('r', nodeSize);
+        
+        this.container.selectAll('.node-label')
+          .transition()
+          .duration(300)
+          .attr('dy', nodeSize + 15);
+      }
+
+      updateLinkDistance() {
+        if (this.simulation) {
+          const linkDistance = parseInt(document.getElementById('linkDistance').value);
+          this.simulation.force('link').distance(linkDistance);
+          this.simulation.alpha(1).restart();
+        }
+      }
+
+      updateNodeRepulsion() {
+        if (this.simulation) {
+          const repulsionStrength = -parseInt(document.getElementById('nodeRepulsion').value);
+          document.getElementById('repulsionValue').textContent = repulsionStrength;
+          this.simulation.force('charge').strength(repulsionStrength);
+          this.simulation.alpha(1).restart();
+        }
+      }
+
+      updateStats() {
+        document.getElementById('nodeCount').textContent = this.data.nodes.length;
+        document.getElementById('linkCount').textContent = this.data.links.length;
+      }
+
+      updateLegend() {
+        const legend = document.getElementById('legend');
+        const legendContent = document.getElementById('legendContent');
+        
+        if (!this.data || !this.colorScale) {
+          legend.style.display = 'none';
+          return;
+        }
+
+        const groups = [...new Set(this.data.nodes.map(d => d.group))];
+        
+        legendContent.innerHTML = '';
+        groups.forEach(group => {
+          const item = document.createElement('div');
+          item.className = 'legend-item';
+          
+          const color = document.createElement('div');
+          color.className = 'legend-color';
+          color.style.backgroundColor = this.colorScale(group);
+          
+          const label = document.createElement('span');
+          label.textContent = group;
+          
+          item.appendChild(color);
+          item.appendChild(label);
+          legendContent.appendChild(item);
+        });
+
+        legend.style.display = 'block';
+        legend.classList.add('fade-in');
+      }
+
+      resetZoom() {
+        this.svg.transition()
+          .duration(750)
+          .call(this.zoom.transform, d3.zoomIdentity);
+      }
+
+      exportSVG() {
+        const svgElement = this.svg.node();
+        const serializer = new XMLSerializer();
+        const svgString = serializer.serializeToString(svgElement);
+        
+        const blob = new Blob([svgString], { type: 'image/svg+xml' });
+        const url = URL.createObjectURL(blob);
+        
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'graph-visualization.svg';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        URL.revokeObjectURL(url);
+      }
+
+      exportPNG() {
+        const svgElement = this.svg.node();
+        const serializer = new XMLSerializer();
+        const svgString = serializer.serializeToString(svgElement);
+        
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        
+        canvas.width = this.width;
+        canvas.height = this.height;
+        
+        img.onload = () => {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          
+          canvas.toBlob(blob => {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'graph-visualization.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+          }, 'image/png');
+        };
+        
+        const svgBlob = new Blob([svgString], { type: 'image/svg+xml' });
+        const svgUrl = URL.createObjectURL(svgBlob);
+        img.src = svgUrl;
+      }
+
+      handleResize() {
+        const container = document.getElementById('graphContainer');
+        this.width = container.clientWidth;
+        this.height = container.clientHeight;
+        
+        this.svg
+          .attr('width', this.width)
+          .attr('height', this.height);
+        
+        if (this.simulation) {
+          this.simulation
+            .force('center', d3.forceCenter(this.width / 2, this.height / 2))
+            .alpha(1)
+            .restart();
+        }
+      }
+
+      showError(message) {
+        const errorDiv = document.getElementById('errorMessage');
+        errorDiv.innerHTML = `
+          <div class="alert alert-error">
+            <span>⚠️</span>
+            ${message}
+          </div>
+        `;
+      }
+
+      clearError() {
+        const errorDiv = document.getElementById('errorMessage');
+        errorDiv.innerHTML = '';
+      }
+    }
+
+    // Initialize the application
+    document.addEventListener('DOMContentLoaded', () => {
+      new GraphBuilder();
+    });
+
+    // Add some CSS animations
+    document.head.appendChild(document.createElement('style')).textContent = `
+      @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+      }
+      
+      .button:active {
+        animation: pulse 0.2s ease-in-out;
+      }
+      
+      .node {
+        transition: none;
+      }
+      
+      .link {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      
+      .control-panel {
+        scrollbar-width: thin;
+        scrollbar-color: #374151 #1e293b;
+      }
+      
+      .form-input:focus, .form-textarea:focus, .form-select:focus {
+        transform: translateY(-1px);
+      }
+      
+      .stat-card {
+        transition: all 0.2s ease;
+      }
+      
+      .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+      }
+      
+      .legend {
+        transition: all 0.3s ease;
+      }
+      
+      .legend:hover {
+        transform: translateY(-2px);
+      }
+      
+      .sample-data:hover {
+        border-color: #2563eb;
+      }
+      
+      .graph-container {
+        position: relative;
+        overflow: hidden;
+      }
+      
+      .graph-container::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: 
+          radial-gradient(600px circle at 20% 80%, rgba(37, 99, 235, 0.1), transparent),
+          radial-gradient(800px circle at 80% 20%, rgba(139, 92, 246, 0.1), transparent),
+          radial-gradient(400px circle at 40% 40%, rgba(16, 185, 129, 0.05), transparent);
+        pointer-events: none;
+        z-index: 0;
+      }
+      
+      .graph-svg {
+        position: relative;
+        z-index: 1;
+      }
+      
+      /* Enhanced hover effects */
+      .link:hover {
+        stroke-width: 4px !important;
+        filter: drop-shadow(0 2px 8px rgba(203, 213, 225, 0.3));
+      }
+      
+      /* Responsive adjustments */
+      @media (max-width: 1200px) {
+        .container {
+          grid-template-columns: 350px 1fr;
+        }
+      }
+      
+      @media (max-width: 900px) {
+        .container {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
+        }
+        
+        .control-panel {
+          max-height: 40vh;
+        }
+        
+        .legend {
+          top: 10px;
+          right: 10px;
+          padding: 15px;
+          min-width: 150px;
+        }
+        
+        .controls {
+          bottom: 10px;
+          left: 10px;
+        }
+      }
+    `;
+  </script>
+</body>
+</html>
